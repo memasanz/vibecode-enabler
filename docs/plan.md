@@ -50,14 +50,14 @@ Last verified: 2026-07-31. Local stack runs from this repository with
 | Area | Status | Evidence |
 |------|--------|----------|
 | Repository baseline published | Done | `main` at `db4b53d` in `memasanz/vibecode-enabler` |
-| TypeScript typecheck, tests, build | Passing | 134 tests across 7 workspaces |
+| TypeScript typecheck, tests, build | Passing | 141 tests across 7 workspaces |
 | Python tests | Passing | 50 tests across 4 packages |
 | Bicep build and lint | Passing | `infra/main.bicep`, no errors |
 | Workflow YAML, schema, and policy validation | Passing | 5 workflows, 4 applications, 1 policy |
 | Fabric package build | Passing | `scripts/package-fabric-app.py` |
 | Workbook ingestion acceptance | Passing | `scripts/acceptance-workbooks.py`: 6 workbooks, 12 worksheets, all renderable |
 | Coding-agent edit loop | Passing at API level | `scripts/acceptance-agent-chat.py`: 5 structured operations returned |
-| Browser iframe render confirmation | Outstanding | Needs build-digest confirmation, not state revision |
+| Browser iframe render confirmation | Passing | `apps/portal/src/EmbeddedPreview.test.tsx`: a revision bump with identical content reports `changed: false`; a title edit and a chart-type swap both report `changed: true` |
 | Authorized browser inspection and visual loop | Outstanding | Sprints 02 |
 | Azure deployment | Blocked | `.azure/deployment-plan.md` awaits approval; App Service also needs the private runner |
 | Fabric tenant install and SQL writeback | Blocked | Needs Fabric administrator, workspace, and database access |
