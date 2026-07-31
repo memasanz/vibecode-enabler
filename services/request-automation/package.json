@@ -1,0 +1,30 @@
+{
+  "name": "@vibecode/request-automation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./dist/index.js",
+  "bin": {
+    "vibecode-request-automation": "./dist/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js serve",
+    "submit": "node dist/index.js submit",
+    "test": "vitest run --config ../../vitest.config.ts",
+    "typecheck": "tsc -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@octokit/app": "^16.0.0",
+    "@vibecode/contracts": "0.1.0",
+    "@vibecode/policy": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vitest": "^4.1.10"
+  }
+}

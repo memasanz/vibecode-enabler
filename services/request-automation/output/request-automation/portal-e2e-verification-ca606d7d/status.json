@@ -1,0 +1,12 @@
+{
+  "branch": "vibecode/request-portal-e2e-verification-a2796e09afc6",
+  "configurationPath": "applications/claims-assistant/development/portal-e2e-verification.json",
+  "configurationSha256": "d9c3f8ecd18f8cda3c8ab25f15bb5603c7cb0ec2d45211a4201ad886886e606e",
+  "correlationId": "ab52cab5-511f-4f25-83b8-37f2fd382b13",
+  "issueUrl": "/mock/artifacts/portal-e2e-verification/issue",
+  "mode": "mock",
+  "pullRequestUrl": "/mock/artifacts/portal-e2e-verification/pull-request",
+  "repository": "example/platform-config",
+  "requestId": "portal-e2e-verification",
+  "updatedAt": "2026-07-30T21:16:09.442Z"
+}

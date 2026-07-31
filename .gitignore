@@ -1,0 +1,30 @@
+.copilot-azure/
+
+# JS / Node
+node_modules/
+dist/
+.cache/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+htmlcov/
+
+# Secrets
+.env
+*.pem
+*.key
+*.crt
+
+# Build outputs
+packages/frontend/dist/
+packages/github-automation/dist/
+
+# OS
+.DS_Store
+Thumbs.db
+

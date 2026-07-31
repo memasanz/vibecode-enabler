@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WorkloadManifest>
+  <WorkloadName>{{ORGANIZATION}}.VibeCode</WorkloadName>
+  <Version>0.1.0</Version>
+  <HostingType>FERemote</HostingType>
+  <AADFEApp>
+    <AppId>{{ENTRA_FRONTEND_APP_ID}}</AppId>
+  </AADFEApp>
+  <CloudServiceConfiguration>
+    <Cloud>Public</Cloud>
+    <Endpoints>
+      <ServiceEndpoint>
+        <Name>Frontend</Name>
+        <Url>{{FRONTEND_URL}}</Url>
+        <IsEndpointResolutionService>false</IsEndpointResolutionService>
+      </ServiceEndpoint>
+    </Endpoints>
+  </CloudServiceConfiguration>
+</WorkloadManifest>

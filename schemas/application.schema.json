@@ -1,0 +1,1426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vibecode.example/v1/application.schema.json",
+  "title": "VibeCode Application",
+  "description": "Deployment contract for an application managed by the secure vibe coding platform.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "source",
+    "hosting",
+    "ingress",
+    "data",
+    "environment",
+    "region",
+    "resourceProfile",
+    "sloProfile",
+    "egressProfile",
+    "lifecycle"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "vibecode.platform/v1"
+    },
+    "kind": {
+      "const": "Application"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "displayName",
+        "owner",
+        "costCenter",
+        "dataClassification"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/dnsLabel"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "owner": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "team",
+            "contact"
+          ],
+          "properties": {
+            "team": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "contact": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 254
+            }
+          }
+        },
+        "costCenter": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+        },
+        "dataClassification": {
+          "enum": [
+            "public",
+            "internal",
+            "confidential",
+            "restricted"
+          ]
+        },
+        "labels": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9.-]{0,62}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "maxProperties": 20
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "ref",
+        "build"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^\\s]+$"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?!.*(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$)).+$",
+          "maxLength": 255
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "strategy"
+          ],
+          "properties": {
+            "strategy": {
+              "enum": [
+                "source",
+                "dockerfile"
+              ]
+            },
+            "dockerfile": {
+              "type": "string",
+              "pattern": "^(?![/\\\\])(?!.*(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$)).+$",
+              "maxLength": 255
+            },
+            "runtime": {
+              "enum": [
+                "dotnet",
+                "node",
+                "python",
+                "java",
+                "static"
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "type": "object",
+              "if": {
+                "type": "object",
+                "properties": {
+                  "strategy": {
+                    "const": "dockerfile"
+                  }
+                },
+                "required": [
+                  "strategy"
+                ]
+              },
+              "then": {
+                "required": [
+                  "dockerfile"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "dockerfile"
+                  ]
+                },
+                "required": [
+                  "runtime"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "hosting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform"
+      ],
+      "properties": {
+        "platform": {
+          "enum": [
+            "appService",
+            "containerApps"
+          ]
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "privateOnly",
+            "controlledPublic"
+          ]
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "none",
+            "readOnly",
+            "writeBack"
+          ]
+        },
+        "fabric": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "workspaceId",
+            "databaseId",
+            "approvedObjects"
+          ],
+          "properties": {
+            "workspaceId": {
+              "$ref": "#/$defs/uuid"
+            },
+            "databaseId": {
+              "$ref": "#/$defs/uuid"
+            },
+            "approvedObjects": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+                "maxLength": 257
+              }
+            },
+            "writeBackControls": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "businessJustification",
+                "allowedOperations",
+                "idempotencyPlan",
+                "auditPlan",
+                "recoveryPlan"
+              ],
+              "properties": {
+                "businessJustification": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 1000
+                },
+                "allowedOperations": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "insert",
+                      "update",
+                      "delete",
+                      "execute"
+                    ]
+                  }
+                },
+                "idempotencyPlan": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 1000
+                },
+                "auditPlan": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 1000
+                },
+                "recoveryPlan": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 1000
+                }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "type": "object",
+          "if": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "const": "none"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "type": "object",
+            "not": {
+              "required": [
+                "fabric"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "fabric"
+            ]
+          }
+          },
+          {
+              "type": "object",
+              "if": {
+                "type": "object",
+                "properties": {
+                "mode": {
+                  "const": "writeBack"
+                }
+              },
+              "required": [
+                "mode"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "fabric": {
+                  "type": "object",
+                  "required": [
+                    "writeBackControls"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "type": "object",
+              "properties": {
+                "fabric": {
+                  "type": "object",
+                  "not": {
+                    "required": [
+                      "writeBackControls"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+      ]
+    },
+    "environment": {
+      "enum": [
+        "development",
+        "test",
+        "production"
+      ]
+    },
+    "region": {
+      "$ref": "#/$defs/azureRegion"
+    },
+    "resourceProfile": {
+      "$ref": "#/$defs/dnsLabel"
+    },
+    "sloProfile": {
+      "enum": [
+        "Sandbox",
+        "Standard",
+        "Critical"
+      ]
+    },
+    "egressProfile": {
+      "$ref": "#/$defs/dnsLabel"
+    },
+    "domain": {
+      "type": "string",
+      "format": "hostname",
+      "pattern": "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+    },
+    "dataAgentWorkspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "uploads",
+        "conversations",
+        "profiling",
+        "agent",
+        "visualizationProposals",
+        "frontendGeneration",
+        "provenance",
+        "privacy",
+        "approvals"
+      ],
+      "properties": {
+        "architecture": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "frontend",
+            "backend"
+          ],
+          "properties": {
+            "frontend": {
+              "const": "react"
+            },
+            "backend": {
+              "const": "pythonFastApi"
+            }
+          }
+        },
+        "uploads": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "formats",
+            "maxFileSizeMiB",
+            "retentionHours",
+            "malwareScan"
+          ],
+          "properties": {
+            "enabled": {
+              "const": true
+            },
+            "formats": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "csv",
+                  "json",
+                  "jsonl",
+                  "xlsx"
+                ]
+              }
+            },
+            "maxFileSizeMiB": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            },
+            "retentionHours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 720
+            },
+            "malwareScan": {
+              "const": true
+            }
+          }
+        },
+        "fabricApplication": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "preview",
+                "workspaceId",
+                "dataAgentId",
+                "published",
+                "authentication",
+                "delegatedPermission",
+                "adminConsentGranted",
+                "networkMode"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "fabricIqDataAgent"
+                },
+                "preview": {
+                  "const": true
+                },
+                "workspaceId": {
+                  "$ref": "#/$defs/uuid"
+                },
+                "dataAgentId": {
+                  "$ref": "#/$defs/uuid"
+                },
+                "published": {
+                  "const": true
+                },
+                "authentication": {
+                  "const": "delegatedUserOBO"
+                },
+                "delegatedPermission": {
+                  "const": "DataAgent.Execute.All"
+                },
+                "adminConsentGranted": {
+                  "const": true
+                },
+                "networkMode": {
+                  "enum": [
+                    "public",
+                    "tenantPrivateLink",
+                    "workspacePrivateLink"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "preview",
+                "workspaceId",
+                "itemId",
+                "itemType",
+                "capacitySku",
+                "authentication",
+                "delegatedPermissions",
+                "userMustHaveItemAccess"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "fabricEmbed"
+                },
+                "preview": {
+                  "const": true
+                },
+                "workspaceId": {
+                  "$ref": "#/$defs/uuid"
+                },
+                "itemId": {
+                  "$ref": "#/$defs/uuid"
+                },
+                "itemType": {
+                  "const": "realTimeDashboard"
+                },
+                "capacitySku": {
+                  "const": "F"
+                },
+                "authentication": {
+                  "const": "delegatedUser"
+                },
+                "delegatedPermissions": {
+                  "type": "array",
+                  "minItems": 2,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "Fabric.Embed",
+                      "KQLDashboard.Read.All",
+                      "Workspace.Read.All"
+                    ]
+                  },
+                  "allOf": [
+                    {
+                      "contains": {
+                        "const": "Fabric.Embed"
+                      }
+                    },
+                    {
+                      "contains": {
+                        "const": "KQLDashboard.Read.All"
+                      }
+                    }
+                  ]
+                },
+                "userMustHaveItemAccess": {
+                  "const": true
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "manifestPackage",
+                "hostedByApplication",
+                "developerModeRequired",
+                "tenantDeveloperSettingsRequired",
+                "fabricAdminPublicationRequired"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "extensibilityToolkit"
+                },
+                "manifestPackage": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9.-]+\\.nupkg$",
+                  "maxLength": 128
+                },
+                "hostedByApplication": {
+                  "const": true
+                },
+                "developerModeRequired": {
+                  "const": true
+                },
+                "tenantDeveloperSettingsRequired": {
+                  "const": true
+                },
+                "fabricAdminPublicationRequired": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        },
+        "conversations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "resumable",
+            "sessionTtlHours",
+            "isolateByUser"
+          ],
+          "properties": {
+            "resumable": {
+              "const": true
+            },
+            "sessionTtlHours": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 720
+            },
+            "isolateByUser": {
+              "const": true
+            }
+          }
+        },
+        "profiling": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "automatic",
+            "includeSchema",
+            "includeQuality",
+            "includeStatistics",
+            "includeRelationships"
+          ],
+          "properties": {
+            "automatic": {
+              "const": true
+            },
+            "includeSchema": {
+              "const": true
+            },
+            "includeQuality": {
+              "const": true
+            },
+            "includeStatistics": {
+              "const": true
+            },
+            "includeRelationships": {
+              "const": true
+            }
+          }
+        },
+        "agent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "askClarifyingQuestions",
+            "requireAnalysisPlan",
+            "explainRecommendations",
+            "treatSourceContentAsUntrusted",
+            "ignoreDataEmbeddedInstructions",
+            "toolAllowlistRequired"
+          ],
+          "properties": {
+            "askClarifyingQuestions": {
+              "const": true
+            },
+            "requireAnalysisPlan": {
+              "const": true
+            },
+            "explainRecommendations": {
+              "const": true
+            },
+            "treatSourceContentAsUntrusted": {
+              "const": true
+            },
+            "ignoreDataEmbeddedInstructions": {
+              "const": true
+            },
+            "toolAllowlistRequired": {
+              "const": true
+            }
+          }
+        },
+        "visualizationProposals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "engine",
+            "structuredOptionsOnly",
+            "executableCodeAllowed",
+            "requireRationale",
+            "requireDataMapping",
+            "decisions"
+          ],
+          "properties": {
+            "engine": {
+              "const": "apacheECharts"
+            },
+            "structuredOptionsOnly": {
+              "const": true
+            },
+            "executableCodeAllowed": {
+              "const": false
+            },
+            "requireRationale": {
+              "const": true
+            },
+            "requireDataMapping": {
+              "const": true
+            },
+            "decisions": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "accepted",
+                  "edited",
+                  "rejected"
+                ]
+              },
+              "allOf": [
+                {
+                  "contains": {
+                    "const": "accepted"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "edited"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "rejected"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "frontendGeneration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "primaryInput",
+            "proposeApplicationLayout",
+            "proposeComponentHierarchy",
+            "requiredComponents",
+            "liveReactPreview",
+            "decisions",
+            "generateApprovedFiles",
+            "deterministicGeneration",
+            "configurationPrDestination",
+            "bindApprovalToDatasetDigest",
+            "fileManifestRequired"
+          ],
+          "properties": {
+            "primaryInput": {
+              "const": "uploadedData"
+            },
+            "proposeApplicationLayout": {
+              "const": true
+            },
+            "proposeComponentHierarchy": {
+              "const": true
+            },
+            "requiredComponents": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "filters",
+                  "kpiCards",
+                  "charts",
+                  "tables"
+                ]
+              },
+              "allOf": [
+                {
+                  "contains": {
+                    "const": "filters"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "kpiCards"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "charts"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "tables"
+                  }
+                }
+              ]
+            },
+            "liveReactPreview": {
+              "const": true
+            },
+            "decisions": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "accepted",
+                  "edited",
+                  "rejected"
+                ]
+              },
+              "allOf": [
+                {
+                  "contains": {
+                    "const": "accepted"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "edited"
+                  }
+                },
+                {
+                  "contains": {
+                    "const": "rejected"
+                  }
+                }
+              ]
+            },
+            "generateApprovedFiles": {
+              "const": true
+            },
+            "deterministicGeneration": {
+              "const": true
+            },
+            "configurationPrDestination": {
+              "const": true
+            },
+            "bindApprovalToDatasetDigest": {
+              "const": true
+            },
+            "fileManifestRequired": {
+              "const": true
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sourceReferences",
+            "transformationLineage",
+            "queryOrCodeDigest",
+            "timestamps"
+          ],
+          "properties": {
+            "sourceReferences": {
+              "const": true
+            },
+            "transformationLineage": {
+              "const": true
+            },
+            "queryOrCodeDigest": {
+              "const": true
+            },
+            "timestamps": {
+              "const": true
+            }
+          }
+        },
+        "privacy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "useCustomerDataForTraining",
+            "minimizePromptData",
+            "redactSensitiveValues",
+            "enforceDatasetAuthorization"
+          ],
+          "properties": {
+            "useCustomerDataForTraining": {
+              "const": false
+            },
+            "minimizePromptData": {
+              "const": true
+            },
+            "redactSensitiveValues": {
+              "const": true
+            },
+            "enforceDatasetAuthorization": {
+              "const": true
+            }
+          }
+        },
+        "approvals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "analysisPlanRequired",
+            "visualizationRequired",
+            "exportRequired",
+            "writeDataRequired"
+          ],
+          "properties": {
+            "analysisPlanRequired": {
+              "const": true
+            },
+            "visualizationRequired": {
+              "const": true
+            },
+            "exportRequired": {
+              "const": true
+            },
+            "writeDataRequired": {
+              "const": true
+            }
+          }
+        }
+      }
+    },
+    "generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "framework"
+      ],
+      "properties": {
+        "framework": {
+          "enum": [
+            "react",
+            "other"
+          ]
+        },
+        "designIntelligence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sourceUrl",
+            "authorization",
+            "customerConfirmation",
+            "crawlScope",
+            "review"
+          ],
+          "properties": {
+            "sourceUrl": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://[^\\s]+$",
+              "maxLength": 2048
+            },
+            "authorization": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "basis",
+                "confirmedBy",
+                "confirmedAt"
+              ],
+              "properties": {
+                "basis": {
+                  "enum": [
+                    "customerOwned",
+                    "writtenPermission"
+                  ]
+                },
+                "confirmedBy": {
+                  "type": "string",
+                  "format": "email",
+                  "maxLength": 254
+                },
+                "confirmedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "evidenceReference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              }
+            },
+            "customerConfirmation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "confirmed",
+                "statement"
+              ],
+              "properties": {
+                "confirmed": {
+                  "const": true
+                },
+                "statement": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 1000
+                }
+              }
+            },
+            "crawlScope": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "allowedPaths",
+                "maxPages"
+              ],
+              "properties": {
+                "allowedPaths": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^/(?!/)(?!.*\\.\\.).*$",
+                    "maxLength": 512
+                  }
+                },
+                "maxPages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              }
+            },
+            "review": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "rejected"
+                  ]
+                },
+                "reviewedBy": {
+                  "type": "string",
+                  "format": "email",
+                  "maxLength": 254
+                },
+                "reviewedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "allOf": [
+                {
+                  "type": "object",
+                  "if": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "approved",
+                          "rejected"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "status"
+                    ]
+                  },
+                  "then": {
+                    "type": "object",
+                    "required": [
+                      "reviewedBy",
+                      "reviewedAt"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "visualization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "engine",
+            "templates",
+            "responsive",
+            "tooltips",
+            "contextualZoomAndFiltering",
+            "ariaLabels",
+            "themeIntegration",
+            "performanceOptimized",
+            "accessibleDataTables"
+          ],
+          "properties": {
+            "engine": {
+              "enum": [
+                "apacheECharts",
+                "other"
+              ]
+            },
+            "templates": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "kpiRevenue",
+                  "kpiRetention",
+                  "kpiSatisfaction",
+                  "lineTrend",
+                  "sortedBarSegments",
+                  "funnel",
+                  "heatmap",
+                  "scatterplot",
+                  "chartAdjacentTable"
+                ]
+              }
+            },
+            "responsive": {
+              "const": true
+            },
+            "tooltips": {
+              "const": true
+            },
+            "contextualZoomAndFiltering": {
+              "const": true
+            },
+            "ariaLabels": {
+              "const": true
+            },
+            "themeIntegration": {
+              "const": true
+            },
+            "performanceOptimized": {
+              "const": true
+            },
+            "accessibleDataTables": {
+              "const": true
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "type": "object",
+          "if": {
+            "type": "object",
+            "properties": {
+              "framework": {
+                "const": "react"
+              },
+              "visualization": {}
+            },
+            "required": [
+              "framework",
+              "visualization"
+            ]
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "visualization": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "const": "apacheECharts"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "reviewBy"
+      ],
+      "properties": {
+        "stage": {
+          "enum": [
+            "preview",
+            "active",
+            "retiring"
+          ]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewBy": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "allOf": [
+        {
+          "type": "object",
+          "if": {
+            "type": "object",
+            "properties": {
+              "stage": {
+                "enum": [
+                  "preview",
+                  "retiring"
+                ]
+              }
+            },
+            "required": [
+              "stage"
+            ]
+          },
+          "then": {
+            "type": "object",
+            "required": [
+              "expiresAt"
+            ]
+          },
+          "else": true
+        }
+      ]
+    },
+    "approvals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "security": {
+          "$ref": "#/$defs/approvalReference"
+        },
+        "dataWriteback": {
+          "$ref": "#/$defs/approvalReference"
+        },
+        "production": {
+          "$ref": "#/$defs/approvalReference"
+        }
+      },
+      "minProperties": 1
+    }
+  },
+  "allOf": [
+    {
+      "type": "object",
+      "if": {
+        "type": "object",
+        "properties": {
+          "ingress": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "const": "controlledPublic"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          }
+        },
+        "required": [
+          "ingress"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "domain",
+          "approvals"
+        ],
+        "properties": {
+          "approvals": {
+            "type": "object",
+            "required": [
+              "security"
+            ]
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "domain"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "if": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "const": "writeBack"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "approvals"
+        ],
+        "properties": {
+          "approvals": {
+            "type": "object",
+            "required": [
+              "dataWriteback"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "if": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "const": "production"
+          }
+        },
+        "required": [
+          "environment"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "approvals"
+        ],
+        "properties": {
+          "approvals": {
+            "type": "object",
+            "required": [
+              "production"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "dnsLabel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+    },
+    "azureRegion": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+$",
+      "minLength": 3,
+      "maxLength": 32
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "approvalReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "approvedBy",
+        "approvedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z]+-[0-9]+$",
+          "maxLength": 64
+        },
+        "approvedBy": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

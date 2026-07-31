@@ -1,0 +1,46 @@
+{
+  "apiVersion": "vibecode.platform/v1",
+  "data": {
+    "mode": "none"
+  },
+  "egressProfile": "restricted-web",
+  "environment": "development",
+  "hosting": {
+    "platform": "appService"
+  },
+  "ingress": {
+    "mode": "privateOnly"
+  },
+  "kind": "Application",
+  "lifecycle": {
+    "reviewBy": "2026-10-30",
+    "stage": "active"
+  },
+  "metadata": {
+    "costCenter": "cc-1042",
+    "dataClassification": "internal",
+    "description": "Internal assistant with no business-data connection.",
+    "displayName": "Claims Assistant",
+    "labels": {
+      "cost-center": "cc-1042",
+      "data-classification": "internal"
+    },
+    "name": "claims-assistant",
+    "owner": {
+      "contact": "claims-engineering@example.com",
+      "team": "Claims Engineering"
+    }
+  },
+  "region": "eastus2",
+  "resourceProfile": "small",
+  "sloProfile": "Sandbox",
+  "source": {
+    "build": {
+      "runtime": "dotnet",
+      "strategy": "source"
+    },
+    "path": "src",
+    "ref": "refs/heads/main",
+    "repository": "https://github.com/example/claims-assistant"
+  }
+}

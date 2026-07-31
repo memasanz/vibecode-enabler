@@ -1,0 +1,4 @@
+./python-packages/data-profiler
+./python-packages/visualization-recommender
+./python-packages/fabric-integration
+./services/data-agent-api[copilot]

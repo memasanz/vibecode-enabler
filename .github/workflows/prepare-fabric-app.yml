@@ -1,0 +1,79 @@
+name: Prepare Fabric app deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Protected GitHub Environment
+        required: true
+        default: development
+        type: choice
+        options:
+          - development
+          - test
+          - production
+      organization:
+        description: Verified Entra domain organization prefix
+        required: true
+        type: string
+      entra_frontend_app_id:
+        description: Entra application client ID used by the Fabric workload
+        required: true
+        type: string
+      frontend_url:
+        description: HTTPS URL of the deployed private-governed frontend
+        required: true
+        type: string
+      support_url:
+        description: HTTPS support URL
+        required: true
+        type: string
+      documentation_url:
+        description: HTTPS documentation URL
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: fabric-app-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build validated Fabric workload package
+        shell: bash
+        env:
+          ORGANIZATION: ${{ inputs.organization }}
+          ENTRA_APP_ID: ${{ inputs.entra_frontend_app_id }}
+          FRONTEND_URL: ${{ inputs.frontend_url }}
+          SUPPORT_URL: ${{ inputs.support_url }}
+          DOCUMENTATION_URL: ${{ inputs.documentation_url }}
+        run: |
+          set -euo pipefail
+          python3 scripts/package-fabric-app.py \
+            --output "$RUNNER_TEMP/Vibecode.DataWorkspace.${GITHUB_RUN_NUMBER}.nupkg" \
+            --organization "$ORGANIZATION" \
+            --entra-app-id "$ENTRA_APP_ID" \
+            --frontend-url "$FRONTEND_URL" \
+            --support-url "$SUPPORT_URL" \
+            --documentation-url "$DOCUMENTATION_URL"
+
+      - name: Publish tenant-admin deployment package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fabric-app-${{ inputs.environment }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/Vibecode.DataWorkspace.*.nupkg
+          if-no-files-found: error
+          retention-days: 30

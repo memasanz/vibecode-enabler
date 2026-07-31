@@ -1,0 +1,26 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/contracts"
+    },
+    {
+      "path": "./packages/policy"
+    },
+    {
+      "path": "./packages/style-discovery"
+    },
+    {
+      "path": "./packages/charts"
+    },
+    {
+      "path": "./packages/ui-composer"
+    },
+    {
+      "path": "./apps/portal"
+    },
+    {
+      "path": "./services/request-automation"
+    }
+  ]
+}

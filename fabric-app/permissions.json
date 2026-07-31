@@ -1,0 +1,10 @@
+{
+  "fabricDataAgentDelegated": ["DataAgent.Execute.All"],
+  "fabricIqDelegatedObo": ["Item.Execute.All", "Item.Read.All"],
+  "fabricEmbedDelegated": ["Fabric.Embed", "KQLDashboard.Read.All"],
+  "optionalWorkspaceDiscovery": ["Workspace.Read.All"],
+  "notes": [
+    "Use least privilege and obtain required tenant/admin consent.",
+    "Tokens are runtime-only and must not be written to this scaffold."
+  ]
+}

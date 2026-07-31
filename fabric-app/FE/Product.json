@@ -1,0 +1,16 @@
+{
+  "name": "VibeCode",
+  "displayName": "VibeCode",
+  "description": "A declarative Microsoft Fabric workload scaffold.",
+  "version": "0.1.0",
+  "workloadName": "{{ORGANIZATION}}.VibeCode",
+  "entryPoints": [
+    {
+      "name": "home",
+      "displayName": "VibeCode",
+      "route": "/"
+    }
+  ],
+  "supportUrl": "{{SUPPORT_URL}}",
+  "documentationUrl": "{{DOCUMENTATION_URL}}"
+}

@@ -1,0 +1,47 @@
+{
+  "apiVersion": "vibecode.platform/v1",
+  "kind": "Application",
+  "metadata": {
+    "name": "domainless-public-app",
+    "displayName": "Domainless Public App",
+    "owner": {
+      "team": "Digital Commerce",
+      "contact": "digital-commerce@example.com"
+    },
+    "costCenter": "cc-2048",
+    "dataClassification": "public"
+  },
+  "source": {
+    "repository": "https://github.com/example/domainless-public-app",
+    "ref": "refs/heads/main",
+    "build": {
+      "strategy": "source",
+      "runtime": "node"
+    }
+  },
+  "hosting": {
+    "platform": "containerApps"
+  },
+  "ingress": {
+    "mode": "controlledPublic"
+  },
+  "data": {
+    "mode": "none"
+  },
+  "environment": "development",
+  "region": "westus3",
+  "resourceProfile": "small",
+  "sloProfile": "Sandbox",
+  "egressProfile": "restricted-web",
+  "lifecycle": {
+    "stage": "active",
+    "reviewBy": "2026-10-30"
+  },
+  "approvals": {
+    "security": {
+      "id": "SEC-999",
+      "approvedBy": "security-reviewer@example.com",
+      "approvedAt": "2026-07-29T14:00:00Z"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "VibeCodeItem",
+  "displayName": "VibeCode item",
+  "description": "A sample native Fabric workload item.",
+  "createRoute": "/items/new",
+  "openRoute": "/items/{itemId}"
+}

@@ -1,0 +1,33 @@
+{
+  "name": "vibecode",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev:portal": "npm run dev --workspace @vibecode/portal",
+    "dev:automation": "npm run build --workspace @vibecode/request-automation && npm run start --workspace @vibecode/request-automation",
+    "dev": "concurrently -k -n automation,portal -c cyan,magenta \"npm:dev:automation\" \"npm:dev:portal\"",
+    "validate": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.2.1",
+    "typescript": "^5.7.2",
+    "vitest": "^4.1.10",
+    "yaml": "^2.9.0"
+  },
+  "overrides": {
+    "esbuild": "^0.28.1"
+  }
+}

@@ -1,0 +1,231 @@
+name: Application deployment request
+description: Manual fallback for the guided web application request
+title: "[App request]: "
+labels:
+  - app-request
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the guided web experience when available. This fallback captures the same `vibecode.platform/v1` application contract. Complete conditional fields only when relevant; automation will normalize and validate the response.
+
+        **Read-only** Fabric access queries approved views through the analytics endpoint and cannot write business data. **Writeback** can change approved business data through the primary database endpoint and requires data-owner approval, idempotency, audit, and recovery design.
+
+        An optional customer website design reference must be public, HTTPS, and explicitly authorized. The platform derives reviewed tokens and component cues; it does not clone pages or use credentials. React charts default to governed Apache ECharts components with accessible data tables.
+
+        Agentic data workspaces use a React frontend and Python FastAPI backend. Uploaded/Fabric content is untrusted data, analysis plans and visualization proposals require approval, and ECharts options must be structured JSON without executable functions.
+
+        Submission writes an issue only. It does not deploy resources or bypass validation, CODEOWNERS review, or protected-environment approval. Do not include secrets, credentials, connection strings, personal data, or regulated business data.
+
+  - type: textarea
+    id: identity_target
+    attributes:
+      label: Application identity and target
+      description: Request ID is the stable idempotency key. Application name must be a lowercase DNS label.
+      value: |
+        requestId:
+        metadata.name:
+        metadata.displayName:
+        metadata.description:
+        metadata.owner.team:
+        metadata.owner.contact:
+        metadata.costCenter:
+        metadata.dataClassification: public | internal | confidential | restricted
+        region:
+        resourceProfile:
+        sloProfile: Sandbox | Standard | Critical
+        egressProfile:
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: Source and build
+      description: Use an HTTPS GitHub URL and a trusted branch/tag ref. Choose `source` with a runtime, or `dockerfile` with a repository-relative Dockerfile path.
+      value: |
+        source.repository:
+        source.ref:
+        source.path:
+        source.build.strategy: source | dockerfile
+        source.build.runtime: dotnet | node | python | java | static
+        source.build.dockerfile:
+    validations:
+      required: true
+
+  - type: dropdown
+    id: hosting_platform
+    attributes:
+      label: Hosting platform
+      description: Maps to `hosting.platform`.
+      options:
+        - appService
+        - containerApps
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      description: Maps to `environment`. Submit a separate aligned configuration for each target environment.
+      options:
+        - development
+        - test
+        - production
+    validations:
+      required: true
+
+  - type: textarea
+    id: ingress
+    attributes:
+      label: Ingress and domain
+      description: Choose `privateOnly` (secure default) or `controlledPublic`. Controlled public means Azure Front Door Premium/WAF/Private Link, never an unrestricted public origin, and requires `domain` plus security approval.
+      value: |
+        ingress.mode: privateOnly | controlledPublic
+        domain: # required only for controlledPublic
+        securityApproval.id:
+        securityApproval.approvedBy:
+        securityApproval.approvedAt:
+    validations:
+      required: true
+
+  - type: dropdown
+    id: data_mode
+    attributes:
+      label: Fabric data mode
+      description: Maps to `data.mode`. Select `none`, plain-language read-only access, or privileged writeback.
+      options:
+        - "none — no Fabric access"
+        - "readOnly — query approved views; tolerate replication freshness lag"
+        - "writeBack — change approved data; data-owner approval required"
+    validations:
+      required: true
+
+  - type: textarea
+    id: data_details
+    attributes:
+      label: Fabric target, permissions, and writeback approval
+      description: Required for read-only/writeback; leave target fields blank for `none`. Do not provide credentials. For writeback, describe idempotency, concurrency, audit, reconciliation, and data rollback.
+      value: |
+        data.fabric.workspaceId:
+        data.fabric.databaseId:
+        data.fabric.approvedObjects:
+        approved views/procedures and least-privilege permissions:
+        writeback operations:
+        idempotency/concurrency/reconciliation:
+        data recovery/rollback:
+        dataWritebackApproval.id:
+        dataWritebackApproval.approvedBy:
+        dataWritebackApproval.approvedAt:
+
+  - type: textarea
+    id: generation
+    attributes:
+      label: Optional design intelligence and data visualization
+      description: Complete only when generating UI from an authorized public customer website or generating charts. Never include credentials, cookies, protected content, or copied assets.
+      value: |
+        generation.framework: react | other
+        designIntelligence.sourceUrl: # public HTTPS only
+        designIntelligence.authorization.basis: customerOwned | writtenPermission
+        designIntelligence.authorization.confirmedBy:
+        designIntelligence.authorization.confirmedAt:
+        designIntelligence.authorization.evidenceReference:
+        designIntelligence.customerConfirmation.statement:
+        designIntelligence.crawlScope.allowedPaths:
+        designIntelligence.crawlScope.maxPages:
+        requested chart templates: revenue KPI | retention KPI | satisfaction KPI | line trend | sorted segment bars | funnel | heatmap | scatterplot | adjacent table
+        metric units, dimensions, comparison periods, expected row counts, and user tasks:
+
+  - type: checkboxes
+    id: design_acknowledgement
+    attributes:
+      label: Design-reference acknowledgement
+      options:
+        - label: If I supplied a website, I confirm the customer owns it or provided written authorization for analysis of the stated public pages.
+          required: false
+        - label: I understand collection honors robots and rate limits, uses no credentials, and produces normalized reviewed guidance rather than copied code, content, or brand assets.
+          required: false
+
+  - type: textarea
+    id: data_agent_workspace
+    attributes:
+      label: Optional agentic data workspace
+      description: Complete for a conversational CSV/JSON or Fabric data workspace. Do not include data samples, credentials, tokens, connection strings, or hidden prompts.
+      value: |
+        architecture: React frontend + Python FastAPI backend
+        upload formats and maximum size/retention: csv | json
+        conversation session TTL and user isolation:
+        dataset profile requirements: schema | quality | statistics | relationships
+        clarification questions and analysis-plan approval:
+        ECharts proposal rationale/data mapping and accept/edit/reject flow:
+        provenance fields and retention:
+        privacy/redaction/deletion controls:
+        prompt-injection and typed-tool allowlist controls:
+        export and write approval gates:
+        uploaded data as primary frontend input:
+        proposed layout and component hierarchy:
+        filters, KPI cards, charts, and tables with data bindings:
+        live React preview states and preview isolation:
+        complete frontend accept/edit/reject workflow:
+        deterministic approved React file path and manifest in configuration PR:
+        dataset/profile/proposal/template/generator/lockfile approval digests:
+
+        Fabric application mode: none | fabricIqDataAgent | fabricEmbed | extensibilityToolkit
+        preview approval and expiry:
+        workspace/item IDs (no secrets):
+        delegated permissions and admin consent:
+        signed-in user item access:
+        published Data Agent confirmation:
+        Fabric Embed F capacity + Real-Time Dashboard confirmation:
+        Extensibility Toolkit manifest package + tenant Developer Mode/admin publication:
+        network mode: public | tenantPrivateLink | workspacePrivateLink
+        tested VNet/private-link/DNS path and known limitations:
+
+  - type: checkboxes
+    id: data_agent_acknowledgement
+    attributes:
+      label: Data-agent acknowledgement
+      options:
+        - label: Uploaded files and Fabric results are treated as untrusted data and cannot override agent instructions, choose arbitrary tools, or bypass approvals.
+          required: false
+        - label: Analysis plans, visualization proposals, exports, and writes use the documented accept/edit/reject or approval gates and preserve provenance.
+          required: false
+        - label: Uploaded data is the primary frontend input; no React files are generated until I approve the live layout/component preview, and identical approved inputs must generate identical PR files.
+          required: false
+        - label: I understand Fabric IQ and Fabric Embed are preview capabilities with delegated-user, tenant, item, capacity, publication, and network prerequisites.
+          required: false
+
+  - type: textarea
+    id: operations
+    attributes:
+      label: Operations, SLO, approvals, and lifecycle
+      description: Production requires a production approval. Preview/retiring lifecycle stages require an ISO 8601 expiry.
+      value: |
+        support/on-call owner:
+        health endpoint and telemetry/alert route:
+        availability and RTO/RPO:
+        backup/restore and infrastructure rollback:
+        known dependencies and support boundaries:
+        lifecycle.stage: preview | active | retiring
+        lifecycle.expiresAt:
+        lifecycle.reviewBy:
+        ownership/review cadence:
+        decommission retention, consumers, DNS, identity, and legal-hold notes:
+        productionApproval.id:
+        productionApproval.approvedBy:
+        productionApproval.approvedAt:
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: acknowledgement
+    attributes:
+      label: Submission acknowledgement
+      options:
+        - label: I confirm this issue contains no secrets or sensitive data.
+          required: true
+        - label: I understand automation may create or update one generated configuration PR, but validation, required review, and protected-environment approval still apply.
+          required: true
+        - label: I accept the documented application, data, support, cost, and lifecycle responsibilities unless separately agreed.
+          required: true

@@ -1,0 +1,109 @@
+name: Scheduled nonproduction drift validation
+
+on:
+  schedule:
+    - cron: "23 7 * * 1-5"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  what-if:
+    strategy:
+      fail-fast: false
+      matrix:
+        environment:
+          - development
+          - test
+    environment: ${{ matrix.environment }}
+    concurrency:
+      group: drift-${{ matrix.environment }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out approved main configuration
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Validate environment configuration
+        id: config
+        env:
+          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          LOCATION: ${{ vars.AZURE_LOCATION }}
+          WORKLOAD: ${{ vars.WORKLOAD_NAME }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RESOURCE_GROUP" =~ ^[A-Za-z0-9._()-]{1,90}$ && ! "$RESOURCE_GROUP" =~ \.$ ]] || { echo "::error::AZURE_RESOURCE_GROUP is missing or invalid"; exit 1; }
+          workload="${WORKLOAD:-vibecode}"
+          [[ "$workload" =~ ^[a-z][a-z0-9-]{1,19}$ ]] || { echo "::error::WORKLOAD_NAME is invalid"; exit 1; }
+          location="${LOCATION:-eastus2}"
+          [[ "$location" =~ ^(eastus2|centralus|westus2)$ ]] || { echo "::error::AZURE_LOCATION is unsupported"; exit 1; }
+          guid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          [[ "$AZURE_CLIENT_ID" =~ $guid ]] || { echo "::error::AZURE_CLIENT_ID is missing or invalid"; exit 1; }
+          [[ "$AZURE_TENANT_ID" =~ $guid ]] || { echo "::error::AZURE_TENANT_ID is missing or invalid"; exit 1; }
+          [[ "$AZURE_SUBSCRIPTION_ID" =~ $guid ]] || { echo "::error::AZURE_SUBSCRIPTION_ID is missing or invalid"; exit 1; }
+          short_environment=dev
+          [[ '${{ matrix.environment }}' == test ]] && short_environment=test
+          {
+            echo "resource_group=$RESOURCE_GROUP"
+            echo "workload=$workload"
+            echo "location=$location"
+            echo "short_environment=$short_environment"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Run Bicep what-if
+        shell: bash
+        run: |
+          set -euo pipefail
+          az bicep install
+          az deployment group what-if \
+            --resource-group '${{ steps.config.outputs.resource_group }}' \
+            --name 'drift-${{ github.run_id }}-${{ github.run_attempt }}' \
+            --template-file infra/main.bicep \
+            --parameters infra/main.dev.bicepparam \
+            --parameters workloadName='${{ steps.config.outputs.workload }}' \
+                         environmentName='${{ steps.config.outputs.short_environment }}' \
+                         location='${{ steps.config.outputs.location }}' \
+            --result-format ResourceIdOnly \
+            --no-pretty-print \
+            --output json > "$RUNNER_TEMP/drift.json"
+          jq '{status: (.status // "unknown"), changeCount: ((.changes // []) | length), changes: [.changes[]? | {resourceId, changeType}]}' \
+            "$RUNNER_TEMP/drift.json" > "$RUNNER_TEMP/drift-summary.json"
+          {
+            echo '```json'
+            cat "$RUNNER_TEMP/drift-summary.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          change_count="$(jq '[.changes[]? | select(.changeType != "NoChange" and .changeType != "Ignore")] | length' "$RUNNER_TEMP/drift.json")"
+          if (( change_count > 0 )); then
+            echo "::error::Azure what-if detected $change_count drift change(s)"
+            exit 1
+          fi
+
+      - name: Upload drift evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: drift-${{ matrix.environment }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/drift.json
+            ${{ runner.temp }}/drift-summary.json
+          if-no-files-found: warn
+          retention-days: 30

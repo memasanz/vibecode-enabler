@@ -1,0 +1,14 @@
+{
+  "name": "Sales pipeline",
+  "row_count": 12000,
+  "columns": [
+    {"name": "closed_at", "data_type": "date", "semantic_type": "temporal", "distinct_count": 730},
+    {"name": "region", "data_type": "string", "semantic_type": "dimension", "distinct_count": 8},
+    {"name": "segment", "data_type": "string", "semantic_type": "category", "distinct_count": 5},
+    {"name": "stage", "data_type": "string", "semantic_type": "stage", "distinct_count": 6},
+    {"name": "stage_order", "data_type": "integer", "semantic_type": "order", "distinct_count": 6},
+    {"name": "revenue", "data_type": "number", "semantic_type": "measure", "null_count": 12, "minimum": 0, "maximum": 2500000},
+    {"name": "margin", "data_type": "number", "semantic_type": "measure", "minimum": -25000, "maximum": 900000}
+  ]
+}
+

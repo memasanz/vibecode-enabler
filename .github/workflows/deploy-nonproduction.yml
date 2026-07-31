@@ -1,0 +1,341 @@
+name: Deploy nonproduction
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Protected GitHub Environment
+        required: true
+        default: development
+        type: choice
+        options:
+          - development
+          - test
+      workload_name:
+        description: Lowercase workload name
+        required: true
+        default: vibecode
+        type: string
+      location:
+        description: Azure region
+        required: true
+        default: eastus2
+        type: choice
+        options:
+          - eastus2
+          - centralus
+          - westus2
+      application_config_path:
+        description: >
+          Optional path to an application JSON under examples/ or applications/.
+          hosting.platform is read from the file and takes precedence over hosting_platform.
+        required: false
+        default: ''
+        type: string
+      hosting_platform:
+        description: >
+          Hosting platform override (ignored when application_config_path resolves a value).
+          Defaults to app-service when not supplied.
+        required: false
+        default: app-service
+        type: choice
+        options:
+          - app-service
+          - container-apps
+      container_image:
+        description: >
+          Container image reference for Container Apps deployments
+          (e.g. myacr.azurecr.io/myapp:v1.0.0). Leave empty to skip image update.
+        required: false
+        default: ''
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - infra/**
+      - .github/workflows/deploy-nonproduction.yml
+
+permissions: {}
+
+concurrency:
+  group: deploy-nonproduction-${{ inputs.environment || 'development' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ inputs.environment || 'development' }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      app_service_name: ${{ steps.resources.outputs.app_service_name }}
+      container_app_name: ${{ steps.resources.outputs.container_app_name }}
+      app_type: ${{ steps.resources.outputs.app_type }}
+      resource_group: ${{ steps.inputs.outputs.resource_group }}
+      environment: ${{ steps.inputs.outputs.environment }}
+    steps:
+      - name: Check out trusted commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate and resolve deployment inputs
+        id: inputs
+        env:
+          INPUT_ENVIRONMENT: ${{ inputs.environment }}
+          INPUT_WORKLOAD: ${{ inputs.workload_name }}
+          INPUT_LOCATION: ${{ inputs.location }}
+          INPUT_APP_CONFIG_PATH: ${{ inputs.application_config_path }}
+          INPUT_HOSTING_PLATFORM: ${{ inputs.hosting_platform }}
+          DEFAULT_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DEFAULT_LOCATION: ${{ vars.AZURE_LOCATION }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          environment="${INPUT_ENVIRONMENT:-development}"
+          workload="${INPUT_WORKLOAD:-vibecode}"
+          resource_group="$DEFAULT_RESOURCE_GROUP"
+          location="${INPUT_LOCATION:-${DEFAULT_LOCATION:-eastus2}}"
+          [[ "$environment" =~ ^(development|test)$ ]] || { echo "::error::Unsupported environment"; exit 1; }
+          [[ "$workload" =~ ^[a-z][a-z0-9-]{1,19}$ ]] || { echo "::error::Invalid workload_name"; exit 1; }
+          [[ "$resource_group" =~ ^[A-Za-z0-9._()-]{1,90}$ && ! "$resource_group" =~ \.$ ]] || { echo "::error::Invalid or missing resource_group"; exit 1; }
+          [[ "$location" =~ ^(eastus2|centralus|westus2)$ ]] || { echo "::error::Unsupported location"; exit 1; }
+          guid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          [[ "$AZURE_CLIENT_ID" =~ $guid ]] || { echo "::error::AZURE_CLIENT_ID is missing or invalid"; exit 1; }
+          [[ "$AZURE_TENANT_ID" =~ $guid ]] || { echo "::error::AZURE_TENANT_ID is missing or invalid"; exit 1; }
+          [[ "$AZURE_SUBSCRIPTION_ID" =~ $guid ]] || { echo "::error::AZURE_SUBSCRIPTION_ID is missing or invalid"; exit 1; }
+          short_environment=dev
+          [[ "$environment" == "test" ]] && short_environment=test
+
+          # Resolve hosting platform: application_config_path takes precedence over hosting_platform.
+          hosting_platform="${INPUT_HOSTING_PLATFORM:-app-service}"
+          app_config_path="${INPUT_APP_CONFIG_PATH:-}"
+          if [[ -n "$app_config_path" ]]; then
+            # Validate path is safe before reading.
+            [[ "$app_config_path" =~ ^(examples|applications)/[A-Za-z0-9._/-]+\.json$ ]] \
+              || { echo "::error::application_config_path must be a .json file under examples/ or applications/"; exit 1; }
+            [[ "$app_config_path" != *".."* ]] \
+              || { echo "::error::application_config_path must not contain .."; exit 1; }
+            [[ -f "$app_config_path" ]] \
+              || { echo "::error::application_config_path not found: $app_config_path"; exit 1; }
+            raw_platform="$(jq -r '.hosting.platform // empty' "$app_config_path")"
+            [[ -n "$raw_platform" ]] \
+              || { echo "::error::$app_config_path does not contain hosting.platform"; exit 1; }
+            case "$raw_platform" in
+              appService)    hosting_platform="app-service" ;;
+              containerApps) hosting_platform="container-apps" ;;
+              *) echo "::error::Unsupported hosting.platform in $app_config_path: $raw_platform"; exit 1 ;;
+            esac
+            echo "::notice::Resolved hosting platform from $app_config_path: $raw_platform → $hosting_platform"
+          fi
+          [[ "$hosting_platform" =~ ^(app-service|container-apps)$ ]] \
+            || { echo "::error::Invalid hosting_platform: $hosting_platform"; exit 1; }
+
+          {
+            echo "environment=$environment"
+            echo "short_environment=$short_environment"
+            echo "workload=$workload"
+            echo "resource_group=$resource_group"
+            echo "location=$location"
+            echo "hosting_platform=$hosting_platform"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install and build Bicep
+        shell: bash
+        run: |
+          set -euo pipefail
+          az bicep install
+          az bicep build --file infra/main.bicep --outfile "$RUNNER_TEMP/main.json"
+          az bicep lint --file infra/main.bicep
+
+      - name: Preview deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          az deployment group what-if \
+            --resource-group '${{ steps.inputs.outputs.resource_group }}' \
+            --name 'preview-${{ github.run_id }}-${{ github.run_attempt }}' \
+            --template-file infra/main.bicep \
+            --parameters infra/main.dev.bicepparam \
+            --parameters workloadName='${{ steps.inputs.outputs.workload }}' \
+                         environmentName='${{ steps.inputs.outputs.short_environment }}' \
+                         location='${{ steps.inputs.outputs.location }}' \
+                         applicationConfig='${{ steps.inputs.outputs.hosting_platform }}' \
+            --result-format ResourceIdOnly \
+            --no-pretty-print \
+            --output json > "$RUNNER_TEMP/what-if.json"
+
+      - name: Deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          extra_params=""
+          if [[ '${{ steps.inputs.outputs.hosting_platform }}' == 'container-apps' && -n '${{ inputs.container_image }}' ]]; then
+            extra_params="containerImage='${{ inputs.container_image }}'"
+          fi
+          az deployment group create \
+            --resource-group '${{ steps.inputs.outputs.resource_group }}' \
+            --name 'vibecode-${{ github.run_id }}-${{ github.run_attempt }}' \
+            --template-file infra/main.bicep \
+            --parameters infra/main.dev.bicepparam \
+            --parameters workloadName='${{ steps.inputs.outputs.workload }}' \
+                         environmentName='${{ steps.inputs.outputs.short_environment }}' \
+                         location='${{ steps.inputs.outputs.location }}' \
+                         applicationConfig='${{ steps.inputs.outputs.hosting_platform }}' \
+                         ${extra_params} \
+            --output json > "$RUNNER_TEMP/deployment.json"
+
+      - name: Resolve deployed resources
+        id: resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          hosting='${{ steps.inputs.outputs.hosting_platform }}'
+          if [[ "$hosting" == 'app-service' ]]; then
+            app_name="$(jq -r '.properties.outputs.appServiceName.value' "$RUNNER_TEMP/deployment.json")"
+            [[ "$app_name" =~ ^[A-Za-z0-9-]{2,60}$ ]] || { echo "::error::Deployment returned an invalid App Service name"; exit 1; }
+            echo "app_service_name=$app_name" >> "$GITHUB_OUTPUT"
+            echo "app_type=app-service" >> "$GITHUB_OUTPUT"
+            echo "container_app_name=" >> "$GITHUB_OUTPUT"
+          else
+            ca_name="$(jq -r '.properties.outputs.containerAppName.value' "$RUNNER_TEMP/deployment.json")"
+            [[ "$ca_name" =~ ^[a-z][a-z0-9-]{1,31}$ ]] || { echo "::error::Deployment returned an invalid Container App name"; exit 1; }
+            echo "container_app_name=$ca_name" >> "$GITHUB_OUTPUT"
+            echo "app_type=container-apps" >> "$GITHUB_OUTPUT"
+            echo "app_service_name=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build deployment package
+        if: steps.inputs.outputs.hosting_platform == 'app-service'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build --workspace @vibecode/contracts
+          npm run build --workspace @vibecode/portal
+          zip -qr "$RUNNER_TEMP/vibecode-app.zip" \
+            requirements.txt \
+            apps/portal/dist \
+            services/data-agent-api \
+            python-packages/data-profiler \
+            python-packages/visualization-recommender \
+            python-packages/fabric-integration \
+            -x '*/__pycache__/*' '*/.pytest_cache/*' '*.pyc' '*.egg-info/*'
+
+      - name: Publish application package
+        if: steps.inputs.outputs.hosting_platform == 'app-service'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: application-package-${{ github.run_id }}
+          path: ${{ runner.temp }}/vibecode-app.zip
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Publish deployment evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: deployment-${{ steps.inputs.outputs.workload }}-${{ steps.inputs.outputs.environment }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/what-if.json
+            ${{ runner.temp }}/deployment.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  deploy-application:
+    name: Deploy App Service from private runner
+    needs: deploy
+    if: needs.deploy.outputs.app_type == 'app-service'
+    runs-on:
+      - self-hosted
+      - linux
+      - vibecode-private
+    timeout-minutes: 30
+    environment: ${{ needs.deploy.outputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download reviewed application package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: application-package-${{ github.run_id }}
+          path: ${{ runner.temp }}
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy through private SCM endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          az webapp deploy \
+            --resource-group '${{ needs.deploy.outputs.resource_group }}' \
+            --name '${{ needs.deploy.outputs.app_service_name }}' \
+            --src-path "$RUNNER_TEMP/vibecode-app.zip" \
+            --type zip \
+            --restart true \
+            --track-status true
+
+  deploy-container-app:
+    name: Update Container App image
+    needs: deploy
+    if: needs.deploy.outputs.app_type == 'container-apps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ needs.deploy.outputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Update container image or verify deployment
+        shell: bash
+        env:
+          CONTAINER_IMAGE: ${{ inputs.container_image }}
+          RESOURCE_GROUP: ${{ needs.deploy.outputs.resource_group }}
+          CONTAINER_APP_NAME: ${{ needs.deploy.outputs.container_app_name }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${CONTAINER_IMAGE:-}" ]]; then
+            az containerapp update \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$CONTAINER_APP_NAME" \
+              --image "$CONTAINER_IMAGE" \
+              --output json
+          else
+            echo "::notice::No container_image supplied. Infrastructure deployed; provide container_image on the next run to update the running image."
+            az containerapp show \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$CONTAINER_APP_NAME" \
+              --output json
+          fi

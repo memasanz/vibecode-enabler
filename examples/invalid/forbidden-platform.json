@@ -1,0 +1,40 @@
+{
+  "apiVersion": "vibecode.platform/v1",
+  "kind": "Application",
+  "metadata": {
+    "name": "unmanaged-cluster-app",
+    "displayName": "Unmanaged Cluster App",
+    "owner": {
+      "team": "Experimental Engineering",
+      "contact": "experimental@example.com"
+    },
+    "costCenter": "cc-9999",
+    "dataClassification": "internal"
+  },
+  "source": {
+    "repository": "https://github.com/example/unmanaged-cluster-app",
+    "ref": "refs/heads/main",
+    "build": {
+      "strategy": "dockerfile",
+      "dockerfile": "Dockerfile"
+    }
+  },
+  "hosting": {
+    "platform": "aks"
+  },
+  "ingress": {
+    "mode": "privateOnly"
+  },
+  "data": {
+    "mode": "none"
+  },
+  "environment": "development",
+  "region": "eastus2",
+  "resourceProfile": "small",
+  "sloProfile": "Sandbox",
+  "egressProfile": "restricted-web",
+  "lifecycle": {
+    "stage": "active",
+    "reviewBy": "2026-10-30"
+  }
+}

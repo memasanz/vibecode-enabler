@@ -1,0 +1,6 @@
+# Delivery specifications and control-plane definitions
+/docs/user-journeys.md @memasanz
+/docs/operations.md @memasanz
+/.github/ISSUE_TEMPLATE/app-request.yml @memasanz
+/.github/workflows/ @memasanz
+/.github/CODEOWNERS @memasanz

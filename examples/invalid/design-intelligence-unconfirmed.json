@@ -1,0 +1,64 @@
+{
+  "apiVersion": "vibecode.platform/v1",
+  "kind": "Application",
+  "metadata": {
+    "name": "unsafe-design-reference",
+    "displayName": "Unsafe Design Reference",
+    "owner": {
+      "team": "Example Team",
+      "contact": "example@example.com"
+    },
+    "costCenter": "cc-1000",
+    "dataClassification": "public"
+  },
+  "source": {
+    "repository": "https://github.com/example/unsafe-design-reference",
+    "ref": "refs/heads/main",
+    "build": {
+      "strategy": "source",
+      "runtime": "node"
+    }
+  },
+  "hosting": {
+    "platform": "appService"
+  },
+  "ingress": {
+    "mode": "privateOnly"
+  },
+  "data": {
+    "mode": "none"
+  },
+  "environment": "development",
+  "region": "eastus2",
+  "resourceProfile": "small",
+  "sloProfile": "Sandbox",
+  "egressProfile": "restricted-web",
+  "generation": {
+    "framework": "react",
+    "designIntelligence": {
+      "sourceUrl": "https://www.example.com/",
+      "authorization": {
+        "basis": "customerOwned",
+        "confirmedBy": "example@example.com",
+        "confirmedAt": "2026-07-30T18:00:00Z"
+      },
+      "customerConfirmation": {
+        "confirmed": false,
+        "statement": "The customer has not confirmed this design-reference request."
+      },
+      "crawlScope": {
+        "allowedPaths": [
+          "/"
+        ],
+        "maxPages": 5
+      },
+      "review": {
+        "status": "pending"
+      }
+    }
+  },
+  "lifecycle": {
+    "stage": "active",
+    "reviewBy": "2026-10-30"
+  }
+}

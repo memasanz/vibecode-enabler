@@ -1,0 +1,253 @@
+name: Generate request configuration
+
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Stable request identifier (letters, numbers, dots, underscores, and hyphens)
+        required: true
+        type: string
+      application_path:
+        description: Repository-relative application JSON under examples/ or applications/
+        required: true
+        default: examples/app-private-appservice.json
+        type: string
+      execution_mode:
+        description: Use mock, or auto to use the configured GitHub App when available
+        required: true
+        default: mock
+        type: choice
+        options:
+          - mock
+          - auto
+  issues:
+    types:
+      - labeled
+
+permissions: {}
+
+concurrency:
+  group: request-config-${{ github.event.issue.number || inputs.request_id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.label.name == 'app-request' &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      mode: ${{ steps.mode.outputs.value }}
+    steps:
+      - name: Check out trusted default branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build automation
+        run: npm run build
+
+      - name: Normalize request
+        env:
+          DISPATCH_REQUEST_ID: ${{ inputs.request_id }}
+          DISPATCH_APPLICATION_PATH: ${{ inputs.application_path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/prepared-request"
+          node --input-type=module <<'NODE'
+          import { readFile, writeFile } from "node:fs/promises";
+
+          const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
+          let requestId;
+          let application;
+          if (event.issue) {
+            requestId = `issue-${event.issue.number}`;
+            const body = event.issue.body ?? "";
+            const match = body.match(/```(?:json)?\s*([\s\S]*?)```/i);
+            if (!match) throw new Error("Labeled app-request issue must contain one fenced JSON application document");
+            const parsed = JSON.parse(match[1]);
+            application = parsed.application ?? parsed;
+            requestId = parsed.requestId ?? requestId;
+          } else {
+            requestId = process.env.DISPATCH_REQUEST_ID;
+            const path = process.env.DISPATCH_APPLICATION_PATH;
+            if (!/^(examples|applications)\/[A-Za-z0-9._/-]+\.json$/.test(path) || path.includes("..")) {
+              throw new Error("application_path must be a safe JSON path under examples/ or applications/");
+            }
+            application = JSON.parse(await readFile(path, "utf8"));
+          }
+          if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(requestId ?? "")) {
+            throw new Error("request_id contains unsupported characters or length");
+          }
+          const serialized = JSON.stringify(application);
+          const forbiddenKey = /"(?:secret|password|token|privateKey|connectionString)"\s*:/i;
+          const forbiddenValue = /BEGIN [A-Z ]*PRIVATE KEY|AccountKey=|SharedAccessSignature=/i;
+          if (forbiddenKey.test(serialized) || forbiddenValue.test(serialized)) {
+            throw new Error("Request appears to contain secret material");
+          }
+          await writeFile(
+            `${process.env.RUNNER_TEMP}/prepared-request/request.json`,
+            `${JSON.stringify({ requestId, application }, null, 2)}\n`,
+            { mode: 0o600 },
+          );
+          NODE
+
+      - name: Select safe execution mode
+        id: mode
+        env:
+          REQUESTED_MODE: ${{ inputs.execution_mode }}
+          APP_ID: ${{ secrets.REQUEST_AUTOMATION_APP_ID }}
+          APP_KEY: ${{ secrets.REQUEST_AUTOMATION_PRIVATE_KEY }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode=mock
+          if [[ "${REQUESTED_MODE:-auto}" == "auto" \
+             && "$REF_NAME" == "$DEFAULT_BRANCH" \
+             && -n "${APP_ID:-}" \
+             && -n "${APP_KEY:-}" ]]; then
+            mode=github
+          fi
+          echo "value=$mode" >> "$GITHUB_OUTPUT"
+          echo "Selected execution mode: $mode"
+
+      - name: Upload normalized request
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: prepared-request-${{ github.run_id }}
+          path: ${{ runner.temp }}/prepared-request/request.json
+          if-no-files-found: error
+          retention-days: 7
+
+  mock:
+    name: Generate dry-run artifacts
+    needs: prepare
+    if: needs.prepare.outputs.mode == 'mock'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted default branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: prepared-request-${{ github.run_id }}
+          path: ${{ runner.temp }}/prepared-request
+      - name: Invoke request automation in mock mode
+        env:
+          AUTOMATION_MODE: mock
+          CORRELATION_ID: ${{ github.run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MOCK_OUTPUT_DIR: ${{ runner.temp }}/request-output
+          PLATFORM_POLICY_PATH: examples/platform-policy.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/request-output"
+          node services/request-automation/dist/index.js \
+            submit "$RUNNER_TEMP/prepared-request/request.json" \
+            > "$RUNNER_TEMP/request-output/report.json"
+      - name: Upload generation report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: request-generation-${{ github.run_id }}
+          path: ${{ runner.temp }}/request-output
+          if-no-files-found: error
+          retention-days: 14
+
+  github-app:
+    name: Generate configuration pull request
+    needs: prepare
+    if: needs.prepare.outputs.mode == 'github'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted default branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: prepared-request-${{ github.run_id }}
+          path: ${{ runner.temp }}/prepared-request
+      - name: Mint repository-scoped GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ secrets.REQUEST_AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.REQUEST_AUTOMATION_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - name: Invoke request automation
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/request-output"
+          node --input-type=module <<'NODE'
+          import { readFile, writeFile } from "node:fs/promises";
+          import { Octokit } from "@octokit/core";
+          import { GitHubAutomation } from "./services/request-automation/dist/index.js";
+          import { validatePolicy } from "./packages/policy/dist/index.js";
+
+          if (!process.env.APP_TOKEN) throw new Error("GitHub App token is missing");
+          const request = JSON.parse(await readFile(`${process.env.RUNNER_TEMP}/prepared-request/request.json`, "utf8"));
+          const policy = JSON.parse(await readFile("examples/platform-policy.json", "utf8"));
+          const validation = validatePolicy(request.application, policy);
+          if (!validation.valid) throw new Error(`Policy validation failed: ${validation.errors.map((error) => error.message).join("; ")}`);
+          const octokit = new Octokit({ auth: process.env.APP_TOKEN });
+          const automation = new GitHubAutomation(octokit, process.env.REPOSITORY);
+          const result = await automation.submit(request, { allowed: true, errors: [] }, process.env.GITHUB_RUN_ID);
+          await writeFile(`${process.env.RUNNER_TEMP}/request-output/report.json`, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
+          NODE
+      - name: Upload generation report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: request-generation-${{ github.run_id }}
+          path: ${{ runner.temp }}/request-output/report.json
+          if-no-files-found: error
+          retention-days: 14

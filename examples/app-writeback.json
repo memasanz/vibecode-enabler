@@ -1,0 +1,69 @@
+{
+  "apiVersion": "vibecode.platform/v1",
+  "kind": "Application",
+  "metadata": {
+    "name": "inventory-adjustments",
+    "displayName": "Inventory Adjustments",
+    "description": "Private application for approved inventory corrections.",
+    "owner": {
+      "team": "Supply Chain Engineering",
+      "contact": "supply-chain@example.com"
+    },
+    "costCenter": "cc-3096",
+    "dataClassification": "confidential"
+  },
+  "source": {
+    "repository": "https://github.com/example/inventory-adjustments",
+    "ref": "refs/tags/v2.1.0",
+    "build": {
+      "strategy": "source",
+      "runtime": "node"
+    }
+  },
+  "hosting": {
+    "platform": "appService"
+  },
+  "ingress": {
+    "mode": "privateOnly"
+  },
+  "data": {
+    "mode": "writeBack",
+    "fabric": {
+      "workspaceId": "11111111-1111-4111-8111-111111111111",
+      "databaseId": "22222222-2222-4222-8222-222222222222",
+      "approvedObjects": [
+        "inventory.ApplyAdjustment"
+      ],
+      "writeBackControls": {
+        "businessJustification": "Authorized inventory corrections must be captured in the governed system of record.",
+        "allowedOperations": [
+          "execute"
+        ],
+        "idempotencyPlan": "Every adjustment uses a unique request identifier enforced by the approved stored procedure.",
+        "auditPlan": "The stored procedure records actor, request identifier, timestamp, old value, and new value.",
+        "recoveryPlan": "Operators reconcile failed requests and reverse approved adjustments through a separate audited procedure."
+      }
+    }
+  },
+  "environment": "production",
+  "region": "eastus2",
+  "resourceProfile": "medium",
+  "sloProfile": "Standard",
+  "egressProfile": "restricted-web",
+  "lifecycle": {
+    "stage": "active",
+    "reviewBy": "2026-10-30"
+  },
+  "approvals": {
+    "dataWriteback": {
+      "id": "DATA-731",
+      "approvedBy": "data-owner@example.com",
+      "approvedAt": "2026-07-29T14:00:00Z"
+    },
+    "production": {
+      "id": "PLAT-928",
+      "approvedBy": "platform-reviewer@example.com",
+      "approvedAt": "2026-07-29T15:00:00Z"
+    }
+  }
+}

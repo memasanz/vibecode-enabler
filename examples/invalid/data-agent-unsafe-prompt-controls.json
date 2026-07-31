@@ -1,0 +1,127 @@
+{
+  "apiVersion": "vibecode.platform/v1",
+  "kind": "Application",
+  "metadata": {
+    "name": "unsafe-data-agent",
+    "displayName": "Unsafe Data Agent",
+    "owner": {
+      "team": "Example Team",
+      "contact": "example@example.com"
+    },
+    "costCenter": "cc-1000",
+    "dataClassification": "internal"
+  },
+  "source": {
+    "repository": "https://github.com/example/unsafe-data-agent",
+    "ref": "refs/heads/main",
+    "build": {
+      "strategy": "source",
+      "runtime": "python"
+    }
+  },
+  "hosting": {
+    "platform": "appService"
+  },
+  "ingress": {
+    "mode": "privateOnly"
+  },
+  "data": {
+    "mode": "none"
+  },
+  "environment": "development",
+  "region": "eastus2",
+  "resourceProfile": "small",
+  "sloProfile": "Sandbox",
+  "egressProfile": "restricted-web",
+  "dataAgentWorkspace": {
+    "architecture": {
+      "frontend": "react",
+      "backend": "pythonFastApi"
+    },
+    "uploads": {
+      "enabled": true,
+      "formats": [
+        "csv"
+      ],
+      "maxFileSizeMiB": 10,
+      "retentionHours": 24,
+      "malwareScan": true
+    },
+    "conversations": {
+      "resumable": true,
+      "sessionTtlHours": 24,
+      "isolateByUser": true
+    },
+    "profiling": {
+      "automatic": true,
+      "includeSchema": true,
+      "includeQuality": true,
+      "includeStatistics": true,
+      "includeRelationships": true
+    },
+    "agent": {
+      "askClarifyingQuestions": true,
+      "requireAnalysisPlan": true,
+      "explainRecommendations": true,
+      "treatSourceContentAsUntrusted": true,
+      "ignoreDataEmbeddedInstructions": false,
+      "toolAllowlistRequired": true
+    },
+    "visualizationProposals": {
+      "engine": "apacheECharts",
+      "structuredOptionsOnly": true,
+      "executableCodeAllowed": false,
+      "requireRationale": true,
+      "requireDataMapping": true,
+      "decisions": [
+        "accepted",
+        "edited",
+        "rejected"
+      ]
+    },
+    "frontendGeneration": {
+      "primaryInput": "uploadedData",
+      "proposeApplicationLayout": true,
+      "proposeComponentHierarchy": true,
+      "requiredComponents": [
+        "filters",
+        "kpiCards",
+        "charts",
+        "tables"
+      ],
+      "liveReactPreview": true,
+      "decisions": [
+        "accepted",
+        "edited",
+        "rejected"
+      ],
+      "generateApprovedFiles": true,
+      "deterministicGeneration": true,
+      "configurationPrDestination": true,
+      "bindApprovalToDatasetDigest": true,
+      "fileManifestRequired": true
+    },
+    "provenance": {
+      "sourceReferences": true,
+      "transformationLineage": true,
+      "queryOrCodeDigest": true,
+      "timestamps": true
+    },
+    "privacy": {
+      "useCustomerDataForTraining": false,
+      "minimizePromptData": true,
+      "redactSensitiveValues": true,
+      "enforceDatasetAuthorization": true
+    },
+    "approvals": {
+      "analysisPlanRequired": true,
+      "visualizationRequired": true,
+      "exportRequired": true,
+      "writeDataRequired": true
+    }
+  },
+  "lifecycle": {
+    "stage": "active",
+    "reviewBy": "2026-10-30"
+  }
+}
