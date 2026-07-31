@@ -41,3 +41,35 @@ Container Apps, or Fabric.
 
 See `docs/sprints/` for executable sprint contracts.
 
+## Current status
+
+Last verified: 2026-07-31. Local stack runs from this repository with
+`DATA_AGENT_PROVIDER=copilot` (API on `127.0.0.1:8000`, portal on
+`127.0.0.1:5174`).
+
+| Area | Status | Evidence |
+|------|--------|----------|
+| Repository baseline published | Done | `main` at `db4b53d` in `memasanz/vibecode-enabler` |
+| TypeScript typecheck, tests, build | Passing | 134 tests across 7 workspaces |
+| Python tests | Passing | 50 tests across 4 packages |
+| Bicep build and lint | Passing | `infra/main.bicep`, no errors |
+| Workflow YAML, schema, and policy validation | Passing | 5 workflows, 4 applications, 1 policy |
+| Fabric package build | Passing | `scripts/package-fabric-app.py` |
+| Workbook ingestion acceptance | Passing | `scripts/acceptance-workbooks.py`: 6 workbooks, 12 worksheets, all renderable |
+| Coding-agent edit loop | Passing at API level | `scripts/acceptance-agent-chat.py`: 5 structured operations returned |
+| Browser iframe render confirmation | Outstanding | Needs build-digest confirmation, not state revision |
+| Authorized browser inspection and visual loop | Outstanding | Sprints 02 |
+| Azure deployment | Blocked | `.azure/deployment-plan.md` awaits approval; App Service also needs the private runner |
+| Fabric tenant install and SQL writeback | Blocked | Needs Fabric administrator, workspace, and database access |
+
+### Reproducing the acceptance checks
+
+```powershell
+# from the repository root, with the API running on 127.0.0.1:8000
+python scripts\acceptance-workbooks.py
+python scripts\acceptance-agent-chat.py
+```
+
+`acceptance-workbooks.py` requires no model credentials. `acceptance-agent-chat.py`
+requires a working server-side Copilot session and exercises the real agent.
+
