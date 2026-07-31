@@ -85,7 +85,11 @@ export function ProposalPreview({ proposal, title, profile }: ProposalPreviewPro
   }
 
   return (
-    <section className="proposal-preview" aria-label="Live visualization preview">
+    <section
+      className="proposal-preview"
+      aria-label="Live visualization preview"
+      data-render-signature={describeRender(title, option, previewRows.length)}
+    >
       <span className="eyebrow">Live preview</span>
       <AccessibleEChart
         title={title}
@@ -102,6 +106,32 @@ export function ProposalPreview({ proposal, title, profile }: ProposalPreviewPro
       />
     </section>
   );
+}
+
+/**
+ * Describes what this chart actually renders so the embedded preview can prove a
+ * visible change occurred. Covers the attributes an agent edit can alter without
+ * changing any visible text: series type, series colour, and plotted row count.
+ */
+function describeRender(
+  title: string,
+  option: EChartsOption,
+  rowCount: number,
+): string {
+  const raw = (option as { series?: unknown }).series;
+  const series = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+  const shapes = series.map((item) => {
+    const entry = item as {
+      type?: unknown;
+      color?: unknown;
+      itemStyle?: { color?: unknown } | undefined;
+      lineStyle?: { color?: unknown } | undefined;
+    };
+    const colour = [entry.itemStyle?.color, entry.lineStyle?.color, entry.color]
+      .find((value): value is string => typeof value === "string") ?? "";
+    return `${typeof entry.type === "string" ? entry.type : "?"}:${colour}`;
+  });
+  return `${title}|${shapes.join(",")}|${rowCount}`;
 }
 
 interface NumericSummary {

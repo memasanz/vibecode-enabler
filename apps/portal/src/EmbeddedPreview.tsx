@@ -23,6 +23,8 @@ export interface EmbeddedPreviewModel {
 export function EmbeddedPreview() {
   const [model, setModel] = useState<EmbeddedPreviewModel>();
   const generatedSite = useRef<HTMLDivElement>(null);
+  const siteRoot = useRef<HTMLDivElement>(null);
+  const renderedDigest = useRef<string | undefined>(undefined);
   const [, setRenderedCodeRevision] = useState(0);
 
   useEffect(() => {
@@ -42,12 +44,41 @@ export function EmbeddedPreview() {
     return () => window.removeEventListener("message", receive);
   }, []);
 
+  // Report what was actually painted, not merely what was received. The parent
+  // may only claim an edit was applied when this digest changes.
   useEffect(() => {
     if (!model) return;
-    window.parent.postMessage(
-      { type: "vibecode-preview-applied", revision: model.revision },
-      window.location.origin,
-    );
+    let cancelled = false;
+    let settle: number | undefined;
+
+    const report = () => {
+      if (cancelled) return;
+      const root = siteRoot.current;
+      if (!root) return;
+      const digest = renderDigest(root);
+      const previous = renderedDigest.current;
+      renderedDigest.current = digest;
+      window.parent.postMessage(
+        {
+          type: "vibecode-preview-applied",
+          revision: model.revision,
+          digest,
+          changed: previous !== undefined && previous !== digest,
+        },
+        window.location.origin,
+      );
+    };
+
+    // Wait for React to paint and ECharts to complete its first frame.
+    const frame = requestAnimationFrame(() => {
+      settle = window.setTimeout(report, CHART_SETTLE_MS);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      if (settle !== undefined) window.clearTimeout(settle);
+    };
   }, [model]);
 
   useLayoutEffect(() => {
@@ -93,6 +124,7 @@ export function EmbeddedPreview() {
     const css = sanitizeSiteCss(model.siteCode.css);
     return (
       <div
+        ref={siteRoot}
         className={[
           "embedded-site",
           "embedded-site--generated",
@@ -124,6 +156,7 @@ export function EmbeddedPreview() {
   }
   return (
     <div
+      ref={siteRoot}
       className={[
         "embedded-site",
         `embedded-site--${model.style}`,
@@ -195,6 +228,35 @@ export function EmbeddedPreview() {
       <footer className="embedded-footer">Generated application preview</footer>
     </div>
   );
+}
+
+/** Milliseconds allowed for ECharts to finish its asynchronous first paint. */
+const CHART_SETTLE_MS = 120;
+
+/**
+ * Produces a stable fingerprint of what the preview actually renders. Used to prove
+ * an agent edit reached the screen instead of merely being received by the iframe.
+ */
+export function renderDigest(root: HTMLElement): string {
+  const signatures = Array.from(root.querySelectorAll("[data-render-signature]"))
+    .map((element) => element.getAttribute("data-render-signature") ?? "");
+  const parts = [
+    root.className,
+    root.getAttribute("data-theme") ?? "",
+    root.getAttribute("style") ?? "",
+    signatures.join(";"),
+    (root.textContent ?? "").replace(/\s+/gu, " ").trim(),
+  ];
+  return fnv1a(parts.join("\u0000"));
+}
+
+function fnv1a(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
 }
 
 function sanitizeSiteHtml(

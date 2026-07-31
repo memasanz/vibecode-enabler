@@ -521,6 +521,7 @@ export function DataWorkspace({ onContinue }: DataWorkspaceProps) {
         type?: unknown;
         proposalId?: unknown;
         revision?: unknown;
+        changed?: unknown;
       };
       if (message.type === "vibecode-preview-ready") {
         sendPreviewModel();
@@ -531,11 +532,16 @@ export function DataWorkspace({ onContinue }: DataWorkspaceProps) {
       ) {
         const { summary } = pendingPreview.current;
         pendingPreview.current = undefined;
+        // Only claim success when the iframe proves its rendered output changed.
+        const rendered = message.changed === true;
         setMessages((current) => appendPendingAgent(
           current,
-          `${current.at(-1)?.text ? "\n\n" : ""}✓ Applied to preview: ${summary}`,
+          `${current.at(-1)?.text ? "\n\n" : ""}${rendered
+            ? `✓ Applied to preview: ${summary}`
+            : `⚠ No visible change in the preview for: ${summary}. The website rendered`
+              + " identically, so the edit had no effect on what you see."}`,
         ));
-        setAgentStatus("Preview updated");
+        setAgentStatus(rendered ? "Preview updated" : "Preview unchanged");
       } else if (
         message.type === "vibecode-select-chart"
         && typeof message.proposalId === "string"
